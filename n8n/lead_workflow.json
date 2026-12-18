@@ -1,0 +1,124 @@
+{
+  "name": "AI Lead Routing & Sales Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Webhook - New Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.body.lead.category }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "Hot",
+              "outputKey": "hot"
+            },
+            {
+              "value2": "Warm",
+              "outputKey": "warm"
+            },
+            {
+              "value2": "Cold",
+              "outputKey": "cold"
+            }
+          ]
+        },
+        "fallbackOutput": "cold"
+      },
+      "id": "2",
+      "name": "Switch - Check Lead Category",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "content": "## 🚨 HOT LEAD ALERT\n**Name:** {{ $json.body.lead.name }}\n**Company:** {{ $json.body.lead.company }}\n**Email:** {{ $json.body.lead.email }}\n**Phone:** {{ $json.body.lead.phone }}\n**Summary:** {{ $json.body.analysis.summary }}\n**Recommended Action:** {{ $json.body.analysis.recommended_action }}\n\n*Action Required:* Contact within 15 minutes!",
+        "options": {}
+      },
+      "id": "3",
+      "name": "Hot Lead - Notify Sales Team",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [740, 160]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:8000/api/leads/{{ $json.body.lead.id }}/follow-ups",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"lead_id\": {{ $json.body.lead.id }},\n  \"task_type\": \"call\",\n  \"description\": \"Automated: Follow up on inquiry about {{ $json.body.analysis.summary }}\",\n  \"priority\": \"Medium\"\n}",
+        "options": {}
+      },
+      "id": "4",
+      "name": "Warm Lead - Create Follow-up Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "content": "## ❄️ COLD LEAD - ADDED TO NURTURE\n**Lead:** {{ $json.body.lead.name }} ({{ $json.body.lead.email }})\n**Reason:** {{ $json.body.analysis.reason }}\n**Status:** Added to bi-weekly newsletter list",
+        "options": {}
+      },
+      "id": "5",
+      "name": "Cold Lead - Nurture List",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [740, 440]
+    }
+  ],
+  "connections": {
+    "Webhook - New Lead": {
+      "main": [
+        [
+          {
+            "node": "Switch - Check Lead Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch - Check Lead Category": {
+      "main": [
+        [
+          {
+            "node": "Hot Lead - Notify Sales Team",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Warm Lead - Create Follow-up Task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cold Lead - Nurture List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
